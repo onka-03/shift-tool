@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>シフト作成ツール</title>
+<style>
+
+body{
+font-family:-apple-system,BlinkMacSystemFont,"Segoe UI";
+background:#f2f4f7;
+margin:0;
+padding:15px;
+}
+
+h1{
+text-align:center;
+}
+
+.staff{
+background:white;
+padding:12px;
+margin-bottom:10px;
+border-radius:10px;
+box-shadow:0 2px 6px rgba(0,0,0,0.1);
+}
+
+input{
+width:100%;
+padding:10px;
+margin:5px 0;
+font-size:16px;
+border-radius:6px;
+border:1px solid #ccc;
+}
+
+button{
+width:100%;
+padding:12px;
+margin-top:8px;
+border:none;
+border-radius:8px;
+font-size:16px;
+}
+
+.add{background:#34c759;color:white;}
+.create{background:#007aff;color:white;}
+.reset{background:#ff3b30;color:white;}
+.save{background:#5856d6;color:white;}
+
+.tableWrap{
+overflow-x:auto;
+background:white;
+margin-top:20px;
+border-radius:10px;
+padding:10px;
+}
+
+table{
+border-collapse:collapse;
+min-width:600px;
+}
+
+td,th{
+border:1px solid #ddd;
+padding:6px;
+text-align:center;
+}
+
+th{
+background:#fafafa;
+}
+
+</style>
+</head>
+<body>
+<h1>シフト作成ツール</h1>
+<div id="staffArea"></div>
+<div class="tableWrap">
+<div id="result"></div>
+</div>
+<script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+<script>
+
+let staffArea=document.getElementById("staffArea")
+
+function addStaff(name="",start="",end=""){
+
+let div=document.createElement("div")
+div.className="staff"
+
+div.innerHTML=`
+名前
+<input class="name" value="${name}">
+開始
+<input type="time" class="start" value="${start}">
+終了
+<input type="time" class="end" value="${end}">
+`
+
+staffArea.appendChild(div)
+
+saveData()
+
+}
+
+function toMin(t){
+let p=t.split(":")
+return p[0]*60 + parseInt(p[1])
+}
+
+function createShift(){
+
+let names=document.querySelectorAll(".name")
+let starts=document.querySelectorAll(".start")
+let ends=document.querySelectorAll(".end")
+
+let staff=[]
+
+for(let i=0;i<names.length;i++){
+
+if(names[i].value && starts[i].value && ends[i].value){
+
+staff.push({
+name:names[i].value,
+start:starts[i].value,
+end:ends[i].value
+})
+
+}
+
+}
+
+if(staff.length==0) return
+
+let start=1440
+let end=0
+
+staff.forEach(s=>{
+start=Math.min(start,toMin(s.start))
+end=Math.max(end,toMin(s.end))
+})
+
+let times=[]
+
+for(let t=start;t<end;t+=30){
+
+let h=Math.floor(t/60)
+let m=t%60
+
+times.push(("0"+h).slice(-2)+":"+(m==0?"00":"30"))
+
+}
+
+let html="<table>"
+html+="<tr><th>時間</th>"
+
+staff.forEach(s=>{
+html+="<th>"+s.name+"</th>"
+})
+
+html+="</tr>"
+
+times.forEach(time=>{
+
+let tm=toMin(time)
+
+html+="<tr>"
+html+="<td>"+time+"</td>"
+
+staff.forEach(s=>{
+
+if(toMin(s.start)<=tm && toMin(s.end)>tm){
+
+html+="<td>◯</td>"
+
+}else{
+
+html+="<td></td>"
+
+}
+
+})
+
+html+="</tr>"
+
+})
+
+html+="</table>"
+
+document.getElementById("result").innerHTML=html
+
+saveData()
+
+}
+
+function saveImage(){
+
+html2canvas(document.querySelector(".tableWrap")).then(canvas=>{
+
+let link=document.createElement("a")
+link.download="shift.png"
+link.href=canvas.toDataURL()
+link.click()
+
+})
+
+}
+
+function resetAll(){
+
+localStorage.clear()
+staffArea.innerHTML=""
+document.getElementById("result").innerHTML=""
+
+for(let i=0;i<3;i++) addStaff()
+
+}
+
+function saveData(){
+
+let names=document.querySelectorAll(".name")
+let starts=document.querySelectorAll(".start")
+let ends=document.querySelectorAll(".end")
+
+let data=[]
+
+for(let i=0;i<names.length;i++){
+
+data.push({
+name:names[i].value,
+start:starts[i].value,
+end:ends[i].value
+})
+
+}
+
+localStorage.setItem("shiftData",JSON.stringify(data))
+
+}
+
+function loadData(){
+
+let data=localStorage.getItem("shiftData")
+
+if(!data){
+
+for(let i=0;i<3;i++) addStaff()
+
+return
+
+}
+
+let arr=JSON.parse(data)
+
+arr.forEach(s=>{
+addStaff(s.name,s.start,s.end)
+})
+
+}
+
+loadData()
+
+document.addEventListener("input",saveData)
+
+</script>
+</body>
+</html>
+:::
